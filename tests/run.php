@@ -23,6 +23,7 @@ use PixBb\Audit\AuditReader;
 use PixBb\Audit\AuditSanitizer;
 use PixBb\Config\AppConfig;
 use PixBb\Config\CredentialFile;
+use PixBb\Config\Environment;
 use PixBb\Exception\ValidationException;
 use PixBb\Http\Request;
 use PixBb\Service\PixPayloadFactory;
@@ -41,6 +42,18 @@ $tests['le os nomes das credenciais do BB'] = static function (): void {
     $credentials = CredentialFile::read('tests/fixtures/credentials.txt', $root);
     foreach (['appkey', 'clientid', 'clientsecret'] as $key) {
         assertTrue(isset($credentials[$key]) && $credentials[$key] !== '', 'Credencial ausente: ' . $key);
+    }
+};
+
+$tests['le segredo a partir de arquivo'] = static function (): void {
+    $file = sys_get_temp_dir() . '/pix-bb-secret-' . bin2hex(random_bytes(6));
+    file_put_contents($file, "secret-value\n");
+    putenv('TEST_SECRET_FILE=' . $file);
+    try {
+        assertSame('secret-value', Environment::get('TEST_SECRET'));
+    } finally {
+        putenv('TEST_SECRET_FILE');
+        @unlink($file);
     }
 };
 

@@ -42,7 +42,23 @@ final class Environment
     public static function get(string $name, ?string $default = null): ?string
     {
         $value = getenv($name);
-        return $value === false ? $default : $value;
+        if ($value !== false) {
+            return $value;
+        }
+
+        $secretFile = getenv($name . '_FILE');
+        if ($secretFile === false || trim($secretFile) === '') {
+            return $default;
+        }
+        if (!is_file($secretFile) || !is_readable($secretFile)) {
+            throw new \RuntimeException('Arquivo secreto de ' . $name . ' nao encontrado ou sem permissao de leitura.');
+        }
+
+        $secret = file_get_contents($secretFile);
+        if ($secret === false) {
+            throw new \RuntimeException('Nao foi possivel ler o arquivo secreto de ' . $name . '.');
+        }
+        return rtrim($secret, "\r\n");
     }
 
     public static function int(string $name, int $default): int

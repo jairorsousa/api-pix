@@ -1,4 +1,5 @@
 /.env
+/.env.docker
 /vendor/
 /storage/cache/*
 !/storage/cache/.gitkeep
@@ -8,6 +9,8 @@
 /.DS_Store
 /.idea/
 /temp.php
+/secrets/*
+!/secrets/.gitkeep
 
 # Credenciais do Banco do Brasil nunca devem entrar no Git.
 /credenciais-*.txt

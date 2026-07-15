@@ -97,6 +97,10 @@ A resposta inclui os eventos e `integridade: true` quando a cadeia HMAC de todos
 
 ## Produção
 
-Sirva apenas a pasta `public/` pelo Nginx ou Apache, sempre em HTTPS. Negue acesso web a `.env`, ao arquivo de credenciais e a `storage/`; mantenha backup externo dos logs e retenção compatível com a política da empresa. O endpoint `/health` não testa o BB e pode ser usado pelo monitor de infraestrutura.
+O projeto inclui uma imagem PHP/Apache e um Compose com Cloudflare Tunnel. A API nao publica portas no host; `cloudflared` acessa o container pela rede interna e entrega o dominio `https://pix-bb.jrsystem.com.br`.
+
+O procedimento completo de servidor, secrets, tunnel, webhook, atualizacao e backup esta em [DEPLOY.md](DEPLOY.md).
+
+Sirva apenas a pasta `public/`, mantenha backup externo dos logs e use retencao compativel com a politica da empresa. O endpoint `/health` nao testa o BB e pode ser usado pelo monitor de infraestrutura.
 
 As URLs do BB permanecem configuráveis porque o Portal Developers pode atribuir condições específicas à aplicação. A especificação funcional de cobrança segue a API Pix do Banco Central, e a autenticação usa OAuth 2.0 Client Credentials do BB.
