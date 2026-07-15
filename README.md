@@ -39,6 +39,8 @@ php -S 127.0.0.1:8080 router.php
 
 Todas as rotas, exceto `/health` e o webhook, exigem `X-API-Key` com o valor de `APP_API_KEY`.
 
+O contrato completo para integracao por outros sistemas esta em [API-CONSUMO.md](API-CONSUMO.md).
+
 ### Criar cobrança imediata
 
 `POST /api/v1/pix`
