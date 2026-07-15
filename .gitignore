@@ -1,0 +1,17 @@
+/.env
+/vendor/
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/.phpunit.cache/
+/.DS_Store
+/.idea/
+/temp.php
+
+# Credenciais do Banco do Brasil nunca devem entrar no Git.
+/credenciais-*.txt
+/*.pfx
+/*.p12
+/*.key
+/*.pem
