@@ -48,7 +48,7 @@ final readonly class AppConfig
             auditKey: Environment::get('AUDIT_HMAC_KEY', '') ?? '',
             auditLogDir: self::absolutePath(Environment::get('AUDIT_LOG_DIR', 'storage/logs') ?? 'storage/logs', $root),
             bbEnvironment: $bbEnvironment,
-            bbApiBaseUrl: rtrim(Environment::get('BB_API_BASE_URL', $production ? 'https://api.bb.com.br/pix/v2' : 'https://api.hm.bb.com.br/pix/v2') ?? '', '/'),
+            bbApiBaseUrl: rtrim(Environment::get('BB_API_BASE_URL', $production ? 'https://api-pix.bb.com.br/pix/v2' : 'https://api-pix.hm.bb.com.br/pix/v2') ?? '', '/'),
             bbOauthUrl: Environment::get('BB_OAUTH_URL', $production ? 'https://oauth.bb.com.br/oauth/token' : 'https://oauth.hm.bb.com.br/oauth/token') ?? '',
             bbOauthScope: Environment::get('BB_OAUTH_SCOPE', 'cob.write cob.read pix.read') ?? '',
             bbAppKey: Environment::get('BB_APP_KEY', $credentials['appkey'] ?? '') ?? '',

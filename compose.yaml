@@ -18,7 +18,7 @@ services:
       BB_ENV: production
       BB_CREDENTIALS_FILE: /run/secrets/bb_credentials
       BB_PIX_KEY: ${BB_PIX_KEY:?Defina BB_PIX_KEY em .env.docker}
-      BB_API_BASE_URL: https://api.bb.com.br/pix/v2
+      BB_API_BASE_URL: https://api-pix.bb.com.br/pix/v2
       BB_OAUTH_URL: https://oauth.bb.com.br/oauth/token
       BB_OAUTH_SCOPE: ${BB_OAUTH_SCOPE:-cob.write cob.read pix.read}
       BB_ACCESS_TOKEN: ""
