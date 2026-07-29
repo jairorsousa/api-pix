@@ -92,6 +92,9 @@ final class Application
             if ($request->method === 'POST' && preg_match('#^/api/v1/pix/(bb|c6)$#', $request->path, $matches) === 1) {
                 return $this->withHeaders($this->pix->create($request, $correlationId, $matches[1]), $headers);
             }
+            if ($request->method === 'PUT' && $request->path === '/api/v1/webhooks/c6/pix') {
+                return $this->withHeaders($this->webhook->register($request, $correlationId, 'c6'), $headers);
+            }
             if ($request->method === 'GET' && preg_match('#^/api/v1/pix/(bb|c6)/([A-Za-z0-9]{26,35})/status$#', $request->path, $matches) === 1) {
                 return $this->withHeaders($this->pix->get($matches[2], $correlationId, 'manual', $matches[1]), $headers);
             }

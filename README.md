@@ -44,7 +44,8 @@ php -S 127.0.0.1:8080 router.php
 
 ## Endpoints
 
-Todas as rotas, exceto `/health` e o webhook, exigem `X-API-Key` com o valor de `APP_API_KEY`.
+Todas as rotas, exceto `/health` e os callbacks `POST` dos webhooks, exigem
+`X-API-Key` com o valor de `APP_API_KEY`.
 
 O contrato completo para integracao por outros sistemas esta em [API-CONSUMO.md](API-CONSUMO.md).
 
@@ -119,6 +120,20 @@ https://seu-dominio.com/api/v1/webhooks/bb/pix?token=SEU_SEGREDO
 
 O segredo e uma protecao adicional; a verificacao definitiva continua sendo a
 consulta ao banco correspondente.
+
+O cadastro da URL no C6 tambem e feito por esta API. A operacao administrativa
+abaixo exige `X-API-Key` e usa internamente o OAuth e o certificado mTLS do C6:
+
+```bash
+curl --fail-with-body -sS \
+  -X PUT https://seu-dominio.com/api/v1/webhooks/c6/pix \
+  -H 'Content-Type: application/json' \
+  -H 'X-API-Key: SUA_APP_API_KEY' \
+  -d '{"webhookUrl":"https://seu-dominio.com/api/v1/webhooks/c6/pix"}'
+```
+
+Quando `C6_WEBHOOK_SECRET` esta configurado, a API acrescenta o token
+automaticamente a URL enviada ao banco; nao o informe no JSON.
 
 ### Consultar auditoria
 

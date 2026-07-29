@@ -50,6 +50,7 @@ use PixBb\Service\PixProviderInterface;
 use PixBb\Service\PixProviderRegistry;
 use PixBb\Service\PixPayloadFactory;
 use PixBb\Service\TxidGenerator;
+use PixBb\Service\WebhookRegistrationProviderInterface;
 
 $tests = [];
 
@@ -103,10 +104,17 @@ $tests['recusa valor sem duas casas'] = static function (): void {
 };
 
 $tests['mascara segredos e documentos'] = static function (): void {
-    $clean = AuditSanitizer::clean(['access_token' => 'secret', 'cpf' => '98765432100', 'chave' => 'pix@example.com']);
+    $clean = AuditSanitizer::clean([
+        'access_token' => 'secret',
+        'cpf' => '98765432100',
+        'chave' => 'pix@example.com',
+        'webhookUrl' => 'https://pix.example.com/callback?token=webhook-secret',
+    ]);
     assertSame('[REDACTED]', $clean['access_token']);
     assertSame('*******2100', $clean['cpf']);
     assertTrue(!str_contains($clean['chave'], 'pix@example.com'));
+    assertSame('https://pix.example.com/callback?[REDACTED]', $clean['webhookUrl']);
+    assertTrue(!str_contains($clean['webhookUrl'], 'webhook-secret'));
 };
 
 $tests['encadeia e verifica auditoria'] = static function (): void {
@@ -196,6 +204,16 @@ $tests['rota C6 desabilitada nao interfere no BB'] = static function (): void {
     assertSame(503, $response->status);
     assertSame('provider_unavailable', $response->body['error']['code']);
     assertSame('c6', $response->body['error']['provider']);
+
+    $registration = $app->handle(new Request(
+        'PUT',
+        '/api/v1/webhooks/c6/pix',
+        ['x-api-key' => $config->apiKey],
+        [],
+        '{"webhookUrl":"https://pix.example.com/c6"}',
+    ));
+    assertSame(503, $registration->status);
+    assertSame('provider_unavailable', $registration->body['error']['code']);
 };
 
 $tests['cliente C6 usa endpoint oficial e bearer sem app key do BB'] = static function (): void {
@@ -226,6 +244,28 @@ $tests['cliente C6 usa endpoint oficial e bearer sem app key do BB'] = static fu
     assertSame('Bearer test-c6-access-token', $request['headers']['Authorization']);
     assertTrue(!str_contains($request['url'], 'gw-dev-app-key'));
     assertSame($payload, json_decode((string) $request['body'], true, 32, JSON_THROW_ON_ERROR));
+};
+
+$tests['cliente C6 cadastra webhook pela API Pix oficial'] = static function (): void {
+    $config = AppConfig::fromEnvironment(dirname(__DIR__));
+    $http = new FakeHttpClient([new HttpResult(200, '')]);
+    $tokens = new C6TokenProvider($config, $http);
+    $client = new C6PixClient($config, $http, $tokens);
+    $webhookUrl = 'https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix';
+
+    $client->registerWebhook($webhookUrl);
+    $request = $http->requests[0];
+
+    assertSame('PUT', $request['method']);
+    assertSame(
+        'https://baas-api-sandbox.c6bank.info/v2/pix/webhook/c6%40example.com',
+        $request['url'],
+    );
+    assertSame('Bearer test-c6-access-token', $request['headers']['Authorization']);
+    assertSame(
+        ['webhookUrl' => $webhookUrl],
+        json_decode((string) $request['body'], true, 32, JSON_THROW_ON_ERROR),
+    );
 };
 
 $tests['OAuth C6 envia client credentials no formulario'] = static function (): void {
@@ -310,6 +350,47 @@ $tests['webhook C6 confirma pagamento consultando o C6'] = static function (): v
     assertSame(200, $response->status);
     assertSame(1, $response->body['confirmed']);
     assertSame([$txid], $c6->consulted);
+};
+
+$tests['rota administrativa cadastra webhook C6 e exige HTTPS'] = static function (): void {
+    putenv('C6_WEBHOOK_SECRET=test-webhook-secret');
+    try {
+        [$app, $bb, $c6, $config] = makeTestApplication();
+        $headers = ['x-api-key' => $config->apiKey];
+        $webhookUrl = 'https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix';
+
+        $response = $app->handle(new Request(
+            'PUT',
+            '/api/v1/webhooks/c6/pix',
+            $headers,
+            [],
+            json_encode(['webhookUrl' => $webhookUrl], JSON_THROW_ON_ERROR),
+        ));
+        $invalid = $app->handle(new Request(
+            'PUT',
+            '/api/v1/webhooks/c6/pix',
+            $headers,
+            [],
+            '{"webhookUrl":"http://127.0.0.1/callback"}',
+        ));
+        $unauthorized = $app->handle(new Request(
+            'PUT',
+            '/api/v1/webhooks/c6/pix',
+            [],
+            [],
+            json_encode(['webhookUrl' => $webhookUrl], JSON_THROW_ON_ERROR),
+        ));
+
+        assertSame(200, $response->status);
+        assertSame(true, $response->body['data']['registered']);
+        assertSame('https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix?[REDACTED]', $response->body['data']['webhookUrl']);
+        assertSame([$webhookUrl . '?token=test-webhook-secret'], $c6->registeredWebhooks);
+        assertSame([], $bb->registeredWebhooks);
+        assertSame(422, $invalid->status);
+        assertSame(401, $unauthorized->status);
+    } finally {
+        putenv('C6_WEBHOOK_SECRET=');
+    }
 };
 
 $tests['webhook legado do BB continua consultando o BB'] = static function (): void {
@@ -417,7 +498,7 @@ final class FakeHttpClient implements HttpClientInterface
     }
 }
 
-final class FakePixProvider implements PixProviderInterface
+final class FakePixProvider implements PixProviderInterface, WebhookRegistrationProviderInterface
 {
     /** @var list<array{txid: string, payload: array<string, mixed>}> */
     public array $created = [];
@@ -425,6 +506,8 @@ final class FakePixProvider implements PixProviderInterface
     public array $consulted = [];
     /** @var array<string, mixed> */
     public array $charge = [];
+    /** @var list<string> */
+    public array $registeredWebhooks = [];
     public ?Throwable $failure = null;
 
     public function __construct(
@@ -472,6 +555,14 @@ final class FakePixProvider implements PixProviderInterface
             'chave' => $this->pixKey,
             'pixCopiaECola' => $this->copyPaste,
         ];
+    }
+
+    public function registerWebhook(string $webhookUrl): void
+    {
+        if ($this->failure !== null) {
+            throw $this->failure;
+        }
+        $this->registeredWebhooks[] = $webhookUrl;
     }
 }
 

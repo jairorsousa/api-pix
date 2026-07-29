@@ -23,6 +23,9 @@ final class AuditSanitizer
         if ($normalizedKey === 'chave') {
             return self::maskPixKey((string) $value);
         }
+        if (in_array($normalizedKey, ['webhookurl', 'webhook_url'], true)) {
+            return self::maskUrlQuery((string) $value);
+        }
         if (!is_array($value)) {
             return is_string($value) && strlen($value) > 4000 ? substr($value, 0, 4000) . '[TRUNCATED]' : $value;
         }
@@ -47,5 +50,11 @@ final class AuditSanitizer
         }
         $type = str_contains($value, '@') ? 'email' : (preg_match('/^\+?\d+$/', $value) === 1 ? 'telefone-documento' : 'aleatoria');
         return $type . ':sha256:' . substr(hash('sha256', $value), 0, 16);
+    }
+
+    private static function maskUrlQuery(string $value): string
+    {
+        $safe = preg_split('/[?#]/', $value, 2)[0] ?? $value;
+        return str_contains($value, '?') ? $safe . '?[REDACTED]' : $safe;
     }
 }

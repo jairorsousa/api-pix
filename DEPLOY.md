@@ -162,16 +162,21 @@ Na Cloudflare:
 
 A aplicacao nao confia apenas no webhook: ela consulta a cobranca no BB antes de registrar o pagamento como confirmado.
 
-Para o C6, configure a chave Pix no endpoint bancario
-`PUT /v2/pix/webhook/{chave}` apontando para:
+Para cadastrar a URL no C6, chame a operacao administrativa da propria API.
+Ela usa internamente `PUT /v2/pix/webhook/{chave}`, OAuth e mTLS:
 
-```text
-https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix
+```bash
+curl --fail-with-body -sS \
+  -X PUT https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix \
+  -H 'Content-Type: application/json' \
+  -H 'X-API-Key: SUA_APP_API_KEY' \
+  -d '{"webhookUrl":"https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix"}'
 ```
 
-Se `C6_WEBHOOK_SECRET` estiver definido, inclua `?token=SEU_SEGREDO` na URL
-cadastrada. A API confirma o pagamento consultando o C6 antes de registrar o
-evento.
+Se `C6_WEBHOOK_SECRET` estiver definido, a API inclui o token automaticamente
+na URL cadastrada; nao o informe no JSON. A resposta esperada possui
+`registered: true`. A API confirma cada pagamento consultando o C6 antes de
+registrar o evento.
 
 ## 6. Atualizar a aplicacao
 

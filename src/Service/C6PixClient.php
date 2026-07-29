@@ -9,7 +9,7 @@ use PixBb\Exception\BankApiException;
 use PixBb\Http\HttpClientInterface;
 use PixBb\Http\HttpResult;
 
-final class C6PixClient implements PixProviderInterface
+final class C6PixClient implements PixProviderInterface, WebhookRegistrationProviderInterface
 {
     public function __construct(
         private readonly AppConfig $config,
@@ -38,6 +38,13 @@ final class C6PixClient implements PixProviderInterface
     public function getCharge(string $txid): array
     {
         return $this->call('GET', '/cob/' . rawurlencode($txid));
+    }
+
+    public function registerWebhook(string $webhookUrl): void
+    {
+        $this->call('PUT', '/webhook/' . rawurlencode($this->config->c6PixKey), [
+            'webhookUrl' => $webhookUrl,
+        ]);
     }
 
     /** @param array<string, mixed>|null $payload @return array<string, mixed> */

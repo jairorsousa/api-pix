@@ -23,8 +23,8 @@ conhecer as credenciais ou os certificados dos bancos.
 
 ## 2. Autenticacao
 
-Todas as rotas, exceto `/health` e os webhooks bancarios, exigem a chave da
-aplicacao no header `X-API-Key`:
+Todas as rotas, exceto `/health` e os callbacks `POST` dos webhooks bancarios,
+exigem a chave da aplicacao no header `X-API-Key`:
 
 ```http
 X-API-Key: CHAVE_FORNECIDA_PELO_RESPONSAVEL_DA_API
@@ -305,6 +305,23 @@ que ele efetivamente precisa exibir.
 `POST /api/v1/webhooks/bb/pix` e uma rota interna usada pelo Banco do Brasil.
 `POST /api/v1/webhooks/c6/pix` e a rota equivalente usada pelo C6 Bank.
 O sistema consumidor nao deve chamar essas rotas.
+
+O cadastro administrativo do callback no C6 e realizado por:
+
+`PUT /api/v1/webhooks/c6/pix`
+
+Essa operacao exige `X-API-Key` e recebe:
+
+```json
+{
+  "webhookUrl": "https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix"
+}
+```
+
+`webhookUrl` deve ser uma URL HTTPS publica. A API usa a chave Pix configurada
+em `C6_PIX_KEY`, obtém o token OAuth e executa o cadastro com mTLS no C6. Quando
+`C6_WEBHOOK_SECRET` esta configurado, o token e acrescentado automaticamente;
+nao deve ser enviado no JSON.
 
 Atualmente, a API nao envia um webhook proprio para o sistema consumidor. A
 confirmacao deve ser obtida pelo endpoint de consulta de status. Os webhooks
