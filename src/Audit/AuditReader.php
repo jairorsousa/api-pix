@@ -11,7 +11,7 @@ final class AuditReader
     }
 
     /** @return array{integridade: bool, eventos: list<array<string, mixed>>, total: int} */
-    public function byTxid(string $txid, int $limit = 500): array
+    public function byTxid(string $txid, int $limit = 500, ?string $provider = null): array
     {
         $files = glob($this->directory . '/pix-events-*.jsonl') ?: [];
         sort($files, SORT_STRING);
@@ -37,7 +37,8 @@ final class AuditReader
                 }
                 $previousHash = is_string($storedHash) ? $storedHash : $previousHash;
 
-                if (($event['txid'] ?? null) === $txid) {
+                $eventProvider = is_string($event['provider'] ?? null) ? strtolower($event['provider']) : 'bb';
+                if (($event['txid'] ?? null) === $txid && ($provider === null || $eventProvider === strtolower($provider))) {
                     $events[] = $event;
                 }
             }

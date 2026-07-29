@@ -27,6 +27,13 @@ services:
       BB_CERT_PASSWORD_FILE: /run/secrets/bb_certificate_password
       BB_CERT_TYPE: P12
       BB_WEBHOOK_SECRET: ${BB_WEBHOOK_SECRET:-}
+      C6_ENABLED: ${C6_ENABLED:-false}
+      C6_ENV: ${C6_ENV:-production}
+      C6_API_BASE_URL: ${C6_API_BASE_URL:-https://baas-api.c6bank.info/v2/pix}
+      C6_OAUTH_URL: ${C6_OAUTH_URL:-https://baas-api.c6bank.info/v1/auth/}
+      C6_ACCESS_TOKEN: ""
+      C6_CERT_TYPE: ${C6_CERT_TYPE:-PEM}
+      C6_WEBHOOK_SECRET: ${C6_WEBHOOK_SECRET:-}
       HTTP_CONNECT_TIMEOUT: ${HTTP_CONNECT_TIMEOUT:-10}
       HTTP_TIMEOUT: ${HTTP_TIMEOUT:-30}
     secrets:
@@ -38,6 +45,7 @@ services:
     volumes:
       - ./storage/cache:/var/www/html/storage/cache
       - ./storage/logs:/var/www/html/storage/logs
+      - ./secrets/c6:/run/c6-source-secrets:ro
     expose:
       - "80"
     networks:

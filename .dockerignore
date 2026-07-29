@@ -9,6 +9,8 @@ credenciais-*.txt
 *.p12
 *.pem
 *.key
+*.crt
+*.cer
 secrets/*
 !secrets/.gitkeep
 storage/cache/*

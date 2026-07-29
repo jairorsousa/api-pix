@@ -10,29 +10,30 @@ use PixBb\Exception\UnauthorizedException;
 use PixBb\Exception\ValidationException;
 use PixBb\Http\Request;
 use PixBb\Http\Response;
-use PixBb\Service\BbPixClient;
 use PixBb\Service\ChargePresenter;
+use PixBb\Service\PixProviderRegistry;
 use PixBb\Service\TxidGenerator;
 
 final class WebhookController
 {
     public function __construct(
         private readonly AppConfig $config,
-        private readonly BbPixClient $bb,
+        private readonly PixProviderRegistry $providers,
         private readonly AuditLogger $audit,
     ) {
     }
 
-    public function receive(Request $request, string $correlationId): Response
+    public function receive(Request $request, string $correlationId, string $providerName = 'bb'): Response
     {
-        $this->authorize($request);
+        $provider = $this->providers->get($providerName);
+        $this->authorize($request, $provider->name());
         $body = $request->json();
         $items = $body['pix'] ?? null;
         if (!is_array($items) || !array_is_list($items) || count($items) > 100) {
             throw new ValidationException('Webhook deve conter uma lista pix com no maximo 100 itens.');
         }
 
-        $this->audit->record('pix.webhook_received', ['payload' => $body], null, $correlationId);
+        $this->audit->record('pix.webhook_received', ['payload' => $body], null, $correlationId, $provider->name());
         $verified = 0;
         $pending = 0;
         $ignored = 0;
@@ -47,9 +48,9 @@ final class WebhookController
             $seen[$txid] = true;
 
             try {
-                $charge = ChargePresenter::present($this->bb->getCharge($txid));
+                $charge = ChargePresenter::present($provider->getCharge($txid));
                 $event = ($charge['pago'] ?? false) ? 'pix.payment_confirmed' : 'pix.webhook_not_confirmed';
-                $this->audit->record($event, ['source' => 'webhook', 'charge' => $charge], $txid, $correlationId);
+                $this->audit->record($event, ['source' => 'webhook', 'charge' => $charge], $txid, $correlationId, $provider->name());
                 $verified += ($charge['pago'] ?? false) ? 1 : 0;
                 $pending += ($charge['pago'] ?? false) ? 0 : 1;
             } catch (\Throwable $exception) {
@@ -57,7 +58,7 @@ final class WebhookController
                 $this->audit->record('pix.webhook_verification_failed', [
                     'source' => 'webhook',
                     'error' => $exception->getMessage(),
-                ], $txid, $correlationId);
+                ], $txid, $correlationId, $provider->name());
             }
         }
 
@@ -70,13 +71,14 @@ final class WebhookController
         ], $status);
     }
 
-    private function authorize(Request $request): void
+    private function authorize(Request $request, string $provider): void
     {
-        if ($this->config->bbWebhookSecret === '') {
+        $secret = $provider === 'c6' ? $this->config->c6WebhookSecret : $this->config->bbWebhookSecret;
+        if ($secret === '') {
             return;
         }
         $provided = $request->header('x-webhook-token') ?? ($request->query['token'] ?? '');
-        if (!hash_equals($this->config->bbWebhookSecret, $provided)) {
+        if (!hash_equals($secret, $provided)) {
             throw new UnauthorizedException('Webhook nao autorizado.');
         }
     }

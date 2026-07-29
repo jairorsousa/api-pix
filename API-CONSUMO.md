@@ -1,6 +1,6 @@
-# API Pix BB - Guia de integracao
+# API Pix BB e C6 - Guia de integracao
 
-- Versao do documento: 1.0
+- Versao do documento: 1.1
 - Ambiente: Producao
 - Base URL: `https://pix-bb.jrsystem.com.br`
 
@@ -11,18 +11,19 @@ cobrancas Pix imediatas, consultar seu status e consultar a trilha de auditoria.
 
 O fluxo recomendado e:
 
-1. O sistema consumidor gera um `txid` unico para a operacao.
-2. Envia `POST /api/v1/pix` para criar a cobranca.
-3. Apresenta o campo `pixCopiaECola` ao pagador.
-4. Consulta `GET /api/v1/pix/{txid}/status` ate o pagamento ser confirmado ou a cobranca expirar.
-5. Considera o pagamento confirmado somente quando `data.pago` for `true`.
+1. O sistema consumidor escolhe o banco (`bb` ou `c6`).
+2. Gera um `txid` unico para a operacao.
+3. Envia a requisicao para a rota explicita do banco.
+4. Apresenta o campo `pixCopiaECola` ao pagador.
+5. Consulta a rota de status do mesmo banco ate o pagamento ser confirmado ou a cobranca expirar.
+6. Considera o pagamento confirmado somente quando `data.pago` for `true`.
 
-O sistema consumidor nao acessa diretamente a API do Banco do Brasil e nao
-precisa conhecer as credenciais ou o certificado do banco.
+O sistema consumidor nao acessa diretamente as APIs bancarias e nao precisa
+conhecer as credenciais ou os certificados dos bancos.
 
 ## 2. Autenticacao
 
-Todas as rotas, exceto `/health` e o webhook interno do BB, exigem a chave da
+Todas as rotas, exceto `/health` e os webhooks bancarios, exigem a chave da
 aplicacao no header `X-API-Key`:
 
 ```http
@@ -48,7 +49,7 @@ Regras de seguranca:
 - Respostas nao devem ser armazenadas em cache.
 - Tamanho maximo do corpo: 1 MB.
 - Valores monetarios devem ser strings com duas casas decimais, como `"10.50"`.
-- Datas e horarios retornados pelo BB devem ser tratados como ISO 8601.
+- Datas e horarios retornados pelos bancos devem ser tratados como ISO 8601.
 - Campos opcionais podem nao aparecer na resposta.
 
 Toda resposta inclui `X-Correlation-ID`. O consumidor pode enviar seu proprio
@@ -66,7 +67,7 @@ sublinhado e hifen.
 ### `GET /health`
 
 Nao exige autenticacao. Confirma que a aplicacao esta executando, mas nao testa
-a conexao com o Banco do Brasil.
+a conexao com os bancos.
 
 ```bash
 curl --fail-with-body -sS \
@@ -84,9 +85,14 @@ Resposta `200 OK`:
 
 ## 5. Criar cobranca Pix imediata
 
-### `POST /api/v1/pix`
+### Rotas de criacao
 
-Cria uma cobranca real no Banco do Brasil.
+- Legado BB: `POST /api/v1/pix`
+- BB explicito: `POST /api/v1/pix/bb`
+- C6 explicito: `POST /api/v1/pix/c6`
+
+As tres rotas recebem exatamente o mesmo corpo e devolvem o mesmo contrato
+normalizado. A rota legado permanece vinculada ao Banco do Brasil.
 
 ### Corpo minimo
 
@@ -181,17 +187,21 @@ Status: `201 Created`
 }
 ```
 
-Os campos sao normalizados a partir da resposta do BB e alguns podem ser
+Os campos sao normalizados a partir da resposta do banco e alguns podem ser
 omitidos quando o banco nao os retornar. Para apresentar o pagamento, use
 `data.pixCopiaECola`. Nao monte manualmente um payload Pix a partir de outros
 campos.
 
 ## 6. Consultar cobranca e pagamento
 
-### `GET /api/v1/pix/{txid}/status`
+### Rotas de consulta
 
-Tambem e aceito `GET /api/v1/pix/{txid}`. As duas rotas executam uma consulta
-online no Banco do Brasil.
+- Legado BB: `GET /api/v1/pix/{txid}/status`
+- Legado BB alternativo: `GET /api/v1/pix/{txid}`
+- BB explicito: `GET /api/v1/pix/bb/{txid}/status`
+- C6 explicito: `GET /api/v1/pix/c6/{txid}/status`
+
+A criacao e todas as consultas posteriores devem usar o mesmo banco.
 
 ```bash
 curl --fail-with-body -sS \
@@ -242,7 +252,7 @@ Resposta `200 OK` depois do pagamento:
 O consumidor deve confirmar o pagamento usando `data.pago === true`. O status
 `CONCLUIDA` e a presenca de um pagamento Pix fazem a API retornar `pago: true`.
 
-O endpoint consulta o BB a cada chamada. Use retentativas com espera progressiva
+O endpoint consulta o banco selecionado a cada chamada. Use retentativas com espera progressiva
 e interrompa as consultas quando ocorrer uma destas condicoes:
 
 - `data.pago` for `true`;
@@ -256,6 +266,11 @@ e interrompa as consultas quando ocorrer uma destas condicoes:
 
 Retorna os eventos auditaveis relacionados ao `txid`, limitados aos 500 eventos
 mais recentes.
+
+A rota acima e legado e considera o BB. Para selecao explicita:
+
+- `GET /api/v1/auditoria/pix/bb/{txid}`
+- `GET /api/v1/auditoria/pix/c6/{txid}`
 
 ```bash
 curl --fail-with-body -sS \
@@ -285,15 +300,16 @@ validada. A estrutura interna dos itens de `eventos` pode receber novos campos;
 o consumidor nao deve depender de campos alem de `event`, `txid` e dos campos
 que ele efetivamente precisa exibir.
 
-## 8. Webhook do Banco do Brasil
+## 8. Webhooks bancarios
 
 `POST /api/v1/webhooks/bb/pix` e uma rota interna usada pelo Banco do Brasil.
-O sistema consumidor nao deve chamar essa rota.
+`POST /api/v1/webhooks/c6/pix` e a rota equivalente usada pelo C6 Bank.
+O sistema consumidor nao deve chamar essas rotas.
 
 Atualmente, a API nao envia um webhook proprio para o sistema consumidor. A
-confirmacao deve ser obtida pelo endpoint de consulta de status. O webhook do BB
-atualiza a trilha de auditoria e a API sempre confirma a cobranca consultando o
-banco.
+confirmacao deve ser obtida pelo endpoint de consulta de status. Os webhooks
+bancarios atualizam a trilha de auditoria e a API sempre confirma a cobranca
+consultando o mesmo banco que enviou a notificacao.
 
 ## 9. Erros
 
@@ -316,9 +332,11 @@ Erros da aplicacao seguem este formato:
 | `422` | `validation_error` | JSON ou campo invalido. | Corrigir os dados; nao repetir sem alteracao. |
 | `500` | `internal_error` | Falha interna da API. | Registrar `X-Correlation-ID` e repetir com espera. |
 | `502` | `bb_api_error` | Erro de comunicacao ou rejeicao do BB. | Registrar resposta e correlation ID; repetir somente quando apropriado. |
+| `502` | `c6_api_error` | Erro de comunicacao ou rejeicao do C6. | Registrar resposta e correlation ID; repetir somente quando apropriado. |
+| `503` | `provider_unavailable` | Banco solicitado ainda nao esta habilitado. | Nao repetir ate a configuracao ser concluida. |
 
 Respostas `502` podem incluir `error.bank_status` e `error.details` com dados
-adicionais fornecidos pelo BB. Esses campos sao opcionais.
+adicionais fornecidos pelo banco. Esses campos sao opcionais.
 
 A Cloudflare ou a infraestrutura tambem podem responder com `429` ou codigos
 `5xx`. O consumidor deve aceitar respostas nao JSON nesses casos.
@@ -332,7 +350,7 @@ pagamento que represente uma nova cobranca:
 2. Salve-o no banco de dados do sistema consumidor antes de chamar a API.
 3. Envie sempre o mesmo `txid` ao repetir uma criacao que sofreu timeout.
 4. Nunca gere outro `txid` apenas porque a primeira resposta nao chegou.
-5. Antes de criar novamente, consulte `GET /api/v1/pix/{txid}/status`.
+5. Antes de criar novamente, consulte a rota de status do mesmo banco.
 
 Se o consumidor omitir o `txid`, cada nova chamada podera criar uma cobranca com
 outro identificador. Por isso, a omissao nao e recomendada em producao.
@@ -349,6 +367,7 @@ Retentativas recomendadas:
 
 - API key armazenada apenas no backend e em secret manager.
 - `txid` persistido antes da criacao da cobranca.
+- Banco (`bb` ou `c6`) persistido junto ao `txid`.
 - Valor enviado como string com duas casas decimais.
 - Resposta `201` armazenada junto ao pedido.
 - `pixCopiaECola` apresentado sem modificacao.

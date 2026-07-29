@@ -6,10 +6,33 @@ namespace PixBb\Http;
 
 use PixBb\Config\AppConfig;
 
-final class HttpClient
+final class HttpClient implements HttpClientInterface
 {
-    public function __construct(private readonly AppConfig $config)
+    private ?string $certPath;
+    private ?string $certKeyPath;
+    private ?string $certPassword;
+    private string $certType;
+    private string $bankLabel;
+
+    public function __construct(private readonly AppConfig $config, string $provider = 'bb')
     {
+        if ($provider === 'c6') {
+            $this->certPath = $config->c6CertPath;
+            $this->certKeyPath = $config->c6CertKeyPath;
+            $this->certPassword = $config->c6CertPassword;
+            $this->certType = $config->c6CertType;
+            $this->bankLabel = 'C6';
+            return;
+        }
+        if ($provider !== 'bb') {
+            throw new \InvalidArgumentException('Provedor HTTP desconhecido.');
+        }
+
+        $this->certPath = $config->bbCertPath;
+        $this->certKeyPath = $config->bbCertKeyPath;
+        $this->certPassword = $config->bbCertPassword;
+        $this->certType = $config->bbCertType;
+        $this->bankLabel = 'BB';
     }
 
     /** @param array<string, string> $headers */
@@ -48,22 +71,22 @@ final class HttpClient
         if ($body !== null) {
             $options[CURLOPT_POSTFIELDS] = $body;
         }
-        if ($this->config->bbCertPath !== null) {
-            $options[CURLOPT_SSLCERT] = $this->config->bbCertPath;
-            $options[CURLOPT_SSLCERTTYPE] = $this->config->bbCertType;
+        if ($this->certPath !== null) {
+            $options[CURLOPT_SSLCERT] = $this->certPath;
+            $options[CURLOPT_SSLCERTTYPE] = $this->certType;
         }
-        if ($this->config->bbCertKeyPath !== null) {
-            $options[CURLOPT_SSLKEY] = $this->config->bbCertKeyPath;
+        if ($this->certKeyPath !== null) {
+            $options[CURLOPT_SSLKEY] = $this->certKeyPath;
         }
-        if ($this->config->bbCertPassword !== null) {
-            $options[CURLOPT_KEYPASSWD] = $this->config->bbCertPassword;
+        if ($this->certPassword !== null) {
+            $options[CURLOPT_KEYPASSWD] = $this->certPassword;
         }
 
         curl_setopt_array($curl, $options);
         $responseBody = curl_exec($curl);
         if ($responseBody === false) {
             $message = curl_error($curl);
-            throw new \RuntimeException('Falha de transporte ao acessar o BB: ' . $message);
+            throw new \RuntimeException('Falha de transporte ao acessar o ' . $this->bankLabel . ': ' . $message);
         }
 
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);

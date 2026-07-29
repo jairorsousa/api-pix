@@ -29,6 +29,19 @@ final readonly class AppConfig
         public ?string $bbCertKeyPath,
         public ?string $bbCertPassword,
         public string $bbCertType,
+        public bool $c6Enabled,
+        public string $c6Environment,
+        public string $c6ApiBaseUrl,
+        public string $c6OauthUrl,
+        public string $c6ClientId,
+        public string $c6ClientSecret,
+        public string $c6AccessToken,
+        public string $c6PixKey,
+        public string $c6WebhookSecret,
+        public ?string $c6CertPath,
+        public ?string $c6CertKeyPath,
+        public ?string $c6CertPassword,
+        public string $c6CertType,
         public int $connectTimeout,
         public int $timeout,
     ) {
@@ -39,6 +52,9 @@ final readonly class AppConfig
         $bbEnvironment = strtolower(Environment::get('BB_ENV', 'homologation') ?? 'homologation');
         $production = $bbEnvironment === 'production';
         $credentials = CredentialFile::read(Environment::get('BB_CREDENTIALS_FILE'), $root);
+        $c6Enabled = Environment::bool('C6_ENABLED', false);
+        $c6Environment = strtolower(Environment::get('C6_ENV', 'sandbox') ?? 'sandbox');
+        $c6Production = $c6Environment === 'production';
 
         $config = new self(
             root: $root,
@@ -62,6 +78,19 @@ final readonly class AppConfig
             bbCertKeyPath: self::nullablePath(Environment::get('BB_CERT_KEY_PATH'), $root),
             bbCertPassword: self::nullable(Environment::get('BB_CERT_PASSWORD')),
             bbCertType: strtoupper(Environment::get('BB_CERT_TYPE', 'PEM') ?? 'PEM'),
+            c6Enabled: $c6Enabled,
+            c6Environment: $c6Environment,
+            c6ApiBaseUrl: rtrim(Environment::get('C6_API_BASE_URL', $c6Production ? 'https://baas-api.c6bank.info/v2/pix' : 'https://baas-api-sandbox.c6bank.info/v2/pix') ?? '', '/'),
+            c6OauthUrl: rtrim(Environment::get('C6_OAUTH_URL', $c6Production ? 'https://baas-api.c6bank.info/v1/auth/' : 'https://baas-api-sandbox.c6bank.info/v1/auth/') ?? '', '/') . '/',
+            c6ClientId: Environment::get('C6_CLIENT_ID', '') ?? '',
+            c6ClientSecret: Environment::get('C6_CLIENT_SECRET', '') ?? '',
+            c6AccessToken: Environment::get('C6_ACCESS_TOKEN', '') ?? '',
+            c6PixKey: Environment::get('C6_PIX_KEY', '') ?? '',
+            c6WebhookSecret: Environment::get('C6_WEBHOOK_SECRET', '') ?? '',
+            c6CertPath: self::nullablePath(Environment::get('C6_CERT_PATH'), $root),
+            c6CertKeyPath: self::nullablePath(Environment::get('C6_CERT_KEY_PATH'), $root),
+            c6CertPassword: self::nullable(Environment::get('C6_CERT_PASSWORD')),
+            c6CertType: strtoupper(Environment::get('C6_CERT_TYPE', 'PEM') ?? 'PEM'),
             connectTimeout: Environment::int('HTTP_CONNECT_TIMEOUT', 10),
             timeout: Environment::int('HTTP_TIMEOUT', 30),
         );
@@ -81,6 +110,20 @@ final readonly class AppConfig
         }
         if ($this->bbAccessToken === '' && $this->bbBasicCredential === '' && ($this->bbClientId === '' || $this->bbClientSecret === '')) {
             throw new \RuntimeException('Configure BB_ACCESS_TOKEN ou as credenciais OAuth do BB.');
+        }
+        if ($this->c6Enabled) {
+            if (!in_array($this->c6Environment, ['sandbox', 'production'], true)) {
+                throw new \RuntimeException('C6_ENV deve ser sandbox ou production.');
+            }
+            if ($this->c6AccessToken === '' && ($this->c6ClientId === '' || $this->c6ClientSecret === '')) {
+                throw new \RuntimeException('Configure C6_ACCESS_TOKEN ou C6_CLIENT_ID e C6_CLIENT_SECRET.');
+            }
+            if ($this->c6PixKey === '') {
+                throw new \RuntimeException('C6_PIX_KEY nao configurada.');
+            }
+            if ($this->c6CertPath === null) {
+                throw new \RuntimeException('C6_CERT_PATH nao configurado para o mTLS.');
+            }
         }
         if ($this->environment === 'production' && (strlen($this->apiKey) < 32 || strlen($this->auditKey) < 32)) {
             throw new \RuntimeException('Em producao, APP_API_KEY e AUDIT_HMAC_KEY precisam ter ao menos 32 caracteres.');

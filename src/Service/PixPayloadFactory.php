@@ -14,7 +14,7 @@ final class PixPayloadFactory
     }
 
     /** @param array<string, mixed> $input @return array{txid: string, payload: array<string, mixed>} */
-    public function make(array $input): array
+    public function make(array $input, ?string $defaultPixKey = null, string $configurationName = 'BB_PIX_KEY'): array
     {
         $txid = isset($input['txid']) ? trim((string) $input['txid']) : TxidGenerator::generate();
         if (!TxidGenerator::isValid($txid)) {
@@ -27,9 +27,9 @@ final class PixPayloadFactory
             throw new ValidationException('expiracao deve ser um inteiro entre 60 e 2147483647 segundos.');
         }
 
-        $key = trim((string) ($input['chave'] ?? $this->config->bbPixKey));
+        $key = trim((string) ($input['chave'] ?? ($defaultPixKey ?? $this->config->bbPixKey)));
         if ($key === '' || mb_strlen($key) > 77) {
-            throw new ValidationException('Informe uma chave Pix valida em chave ou BB_PIX_KEY.');
+            throw new ValidationException('Informe uma chave Pix valida em chave ou ' . $configurationName . '.');
         }
 
         $payload = [

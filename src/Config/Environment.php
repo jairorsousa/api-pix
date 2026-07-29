@@ -66,4 +66,18 @@ final class Environment
         $value = self::get($name);
         return $value === null || $value === '' ? $default : (int) $value;
     }
+
+    public static function bool(string $name, bool $default): bool
+    {
+        $value = self::get($name);
+        if ($value === null || trim($value) === '') {
+            return $default;
+        }
+
+        return match (strtolower(trim($value))) {
+            '1', 'true', 'yes', 'on' => true,
+            '0', 'false', 'no', 'off' => false,
+            default => throw new \RuntimeException($name . ' deve ser true ou false.'),
+        };
+    }
 }

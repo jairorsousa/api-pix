@@ -12,6 +12,8 @@ Nenhuma porta da API e publicada no host. O acesso externo ocorre somente por `h
 - Docker Engine e Docker Compose atualizados;
 - acesso de saida do servidor para a internet;
 - aplicacao Pix aprovada no ambiente de producao do BB;
+- para habilitar o C6: credenciais de producao, chave Pix e certificado mTLS
+  homologados no portal C6 Developers;
 - dominio `jrsystem.com.br` administrado na Cloudflare;
 - backup externo para `storage/logs`.
 
@@ -21,8 +23,8 @@ Clone o projeto e entre no diretorio:
 git clone git@github.com:jairorsousa/api-pix.git
 cd api-pix
 cp .env.docker.example .env.docker
-mkdir -p secrets storage/cache storage/logs
-chmod 700 secrets storage/cache storage/logs
+mkdir -p secrets/c6 storage/cache storage/logs
+chmod 700 secrets secrets/c6 storage/cache storage/logs
 ```
 
 Edite `.env.docker` e informe a chave Pix real. Os demais campos normalmente podem manter os valores sugeridos.
@@ -35,6 +37,32 @@ Copie as credenciais e o PFX sem alterar seus conteudos:
 install -m 600 /caminho/credenciais-producao.txt secrets/bb-credentials.txt
 install -m 600 /caminho/certificado.pfx secrets/bb-certificate.pfx
 ```
+
+Para habilitar o C6, instale os arquivos com estes nomes. O portal C6 fornece
+normalmente certificado `.crt` e chave privada `.key`:
+
+```bash
+install -m 600 /caminho/c6-certificate.crt secrets/c6/c6-certificate.crt
+install -m 600 /caminho/c6-certificate.key secrets/c6/c6-certificate.key
+```
+
+Grave `ClientId`, `ClientSecret` e chave Pix sem deixa-los no historico:
+
+```bash
+read -rsp "C6 ClientId: " C6_VALUE
+printf '%s' "$C6_VALUE" > secrets/c6/c6-client-id.txt
+unset C6_VALUE
+read -rsp "C6 ClientSecret: " C6_VALUE
+printf '%s' "$C6_VALUE" > secrets/c6/c6-client-secret.txt
+unset C6_VALUE
+read -rsp "C6 Pix key: " C6_VALUE
+printf '%s' "$C6_VALUE" > secrets/c6/c6-pix-key.txt
+unset C6_VALUE
+chmod 600 secrets/c6/c6-*.txt secrets/c6/c6-certificate.crt secrets/c6/c6-certificate.key
+```
+
+Depois, defina `C6_ENABLED=true` em `.env.docker`. Enquanto estiver `false`, a
+API continua atendendo o BB e as rotas C6 respondem `provider_unavailable`.
 
 Gere chaves diferentes para autenticacao interna e auditoria:
 
@@ -110,7 +138,7 @@ A resposta esperada e:
 {"status":"ok","environment":"production"}
 ```
 
-## 5. Webhook do Banco do Brasil
+## 5. Webhooks bancarios
 
 Cadastre no BB:
 
@@ -134,6 +162,17 @@ Na Cloudflare:
 
 A aplicacao nao confia apenas no webhook: ela consulta a cobranca no BB antes de registrar o pagamento como confirmado.
 
+Para o C6, configure a chave Pix no endpoint bancario
+`PUT /v2/pix/webhook/{chave}` apontando para:
+
+```text
+https://pix-bb.jrsystem.com.br/api/v1/webhooks/c6/pix
+```
+
+Se `C6_WEBHOOK_SECRET` estiver definido, inclua `?token=SEU_SEGREDO` na URL
+cadastrada. A API confirma o pagamento consultando o C6 antes de registrar o
+evento.
+
 ## 6. Atualizar a aplicacao
 
 ```bash
@@ -149,6 +188,7 @@ Os secrets e logs ficam no host e nao sao substituidos durante o rebuild.
 
 - copie `storage/logs` regularmente para outro servidor ou armazenamento imutavel;
 - monitore a validade do PFX e renove-o antes do vencimento;
+- monitore tambem a validade do certificado C6;
 - rotacione o token do tunnel se houver suspeita de exposicao;
 - nao use `docker compose down -v` em procedimentos de rotina;
 - mantenha `.env.docker` e `secrets/` com permissoes restritas;

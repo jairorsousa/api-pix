@@ -6,13 +6,13 @@ namespace PixBb\Service;
 
 use PixBb\Config\AppConfig;
 use PixBb\Exception\BankApiException;
-use PixBb\Http\HttpClient;
+use PixBb\Http\HttpClientInterface;
 
 final class BbTokenProvider
 {
     private string $cacheFile;
 
-    public function __construct(private readonly AppConfig $config, private readonly HttpClient $http)
+    public function __construct(private readonly AppConfig $config, private readonly HttpClientInterface $http)
     {
         $this->cacheFile = $config->root . '/storage/cache/bb-oauth-token-' . $config->bbEnvironment . '.json';
     }

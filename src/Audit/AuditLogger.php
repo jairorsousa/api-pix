@@ -11,7 +11,7 @@ final class AuditLogger
     }
 
     /** @param array<string, mixed> $data @return array<string, mixed> */
-    public function record(string $eventName, array $data, ?string $txid, string $correlationId): array
+    public function record(string $eventName, array $data, ?string $txid, string $correlationId, ?string $provider = null): array
     {
         $this->ensureDirectory();
         $path = $this->directory . '/pix-events-' . date('Y-m') . '.jsonl';
@@ -27,6 +27,7 @@ final class AuditLogger
                 'event' => $eventName,
                 'correlation_id' => $correlationId,
                 'txid' => $txid,
+                'provider' => $provider,
                 'data' => AuditSanitizer::clean($data),
                 'previous_hash' => $this->lastHash($handle),
             ];

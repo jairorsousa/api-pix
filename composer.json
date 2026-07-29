@@ -1,6 +1,6 @@
 {
     "name": "jairo/pix-bb-api",
-    "description": "API PHP pura para cobrancas Pix imediatas no Banco do Brasil",
+    "description": "API PHP pura para cobrancas Pix imediatas no Banco do Brasil e C6 Bank",
     "type": "project",
     "license": "proprietary",
     "require": {

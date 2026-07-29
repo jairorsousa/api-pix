@@ -13,8 +13,8 @@ final class AuditController
     {
     }
 
-    public function byTxid(string $txid): Response
+    public function byTxid(string $txid, string $provider = 'bb'): Response
     {
-        return Response::json(['data' => $this->reader->byTxid($txid)]);
+        return Response::json(['data' => $this->reader->byTxid($txid, 500, $provider)]);
     }
 }

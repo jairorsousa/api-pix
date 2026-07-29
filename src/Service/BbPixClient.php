@@ -6,16 +6,26 @@ namespace PixBb\Service;
 
 use PixBb\Config\AppConfig;
 use PixBb\Exception\BankApiException;
-use PixBb\Http\HttpClient;
+use PixBb\Http\HttpClientInterface;
 use PixBb\Http\HttpResult;
 
-final class BbPixClient
+final class BbPixClient implements PixProviderInterface
 {
     public function __construct(
         private readonly AppConfig $config,
-        private readonly HttpClient $http,
+        private readonly HttpClientInterface $http,
         private readonly BbTokenProvider $tokens,
     ) {
+    }
+
+    public function name(): string
+    {
+        return 'bb';
+    }
+
+    public function defaultPixKey(): string
+    {
+        return $this->config->bbPixKey;
     }
 
     /** @param array<string, mixed> $payload @return array<string, mixed> */

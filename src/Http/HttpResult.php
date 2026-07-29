@@ -12,7 +12,7 @@ final readonly class HttpResult
     }
 
     /** @return array<string, mixed> */
-    public function json(): array
+    public function json(string $source = 'BB'): array
     {
         if ($this->body === '') {
             return [];
@@ -21,7 +21,7 @@ final readonly class HttpResult
         try {
             $data = json_decode($this->body, true, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            throw new \RuntimeException('O BB retornou uma resposta que nao e JSON.');
+            throw new \RuntimeException('O ' . $source . ' retornou uma resposta que nao e JSON.');
         }
 
         return is_array($data) ? $data : [];

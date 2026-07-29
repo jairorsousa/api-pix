@@ -12,9 +12,11 @@
 /secrets/*
 !/secrets/.gitkeep
 
-# Credenciais do Banco do Brasil nunca devem entrar no Git.
+# Credenciais e certificados bancarios nunca devem entrar no Git.
 /credenciais-*.txt
 /*.pfx
 /*.p12
 /*.key
 /*.pem
+/*.crt
+/*.cer
