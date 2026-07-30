@@ -44,15 +44,21 @@ final class C6PixClient implements PixProviderInterface, WebhookRegistrationProv
     {
         $this->call('PUT', '/webhook/' . rawurlencode($this->config->c6PixKey), [
             'webhookUrl' => $webhookUrl,
-        ]);
+        ], 'application/problem+json');
     }
 
     /** @param array<string, mixed>|null $payload @return array<string, mixed> */
-    private function call(string $method, string $path, ?array $payload = null, bool $retried = false): array
+    private function call(
+        string $method,
+        string $path,
+        ?array $payload = null,
+        string $accept = 'application/json',
+        bool $retried = false,
+    ): array
     {
         $headers = [
             'Authorization' => 'Bearer ' . $this->tokens->get(),
-            'Accept' => 'application/json',
+            'Accept' => $accept,
         ];
         $body = null;
         if ($payload !== null) {
@@ -68,7 +74,7 @@ final class C6PixClient implements PixProviderInterface, WebhookRegistrationProv
 
         if (in_array($result->status, [401, 403], true) && !$retried && $this->config->c6AccessToken === '') {
             $this->tokens->invalidate();
-            return $this->call($method, $path, $payload, true);
+            return $this->call($method, $path, $payload, $accept, true);
         }
         return $this->decode($result);
     }

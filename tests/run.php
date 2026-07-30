@@ -262,6 +262,7 @@ $tests['cliente C6 cadastra webhook pela API Pix oficial'] = static function ():
         $request['url'],
     );
     assertSame('Bearer test-c6-access-token', $request['headers']['Authorization']);
+    assertSame('application/problem+json', $request['headers']['Accept']);
     assertSame(
         ['webhookUrl' => $webhookUrl],
         json_decode((string) $request['body'], true, 32, JSON_THROW_ON_ERROR),
